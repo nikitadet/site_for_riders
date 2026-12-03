@@ -1,29 +1,38 @@
-name: Update weather
+name: Update weather              # имя робота — так он называется во вкладке Actions
 
-on:
+on:                               # КОГДА запускаться:
   schedule:
-    - cron: '*/30 * * * *'   # каждые 30 минут
-  workflow_dispatch:          # ручной запуск кнопкой
+    - cron: '*/30 * * * *'        # по расписанию: каждые 30 минут (в :00 и :30 каждого часа)
+  workflow_dispatch:              # + кнопка "Run workflow" для ручного запуска
 
 permissions:
-  contents: write
+  contents: write                 # разрешить роботу ЗАПИСЬ в репозиторий (по умолчанию только чтение)
 
-jobs:
-  update:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+jobs:                             # список задач 
+  update:                         # имя задачи
+    runs-on: ubuntu-latest        # GitHub выдаёт чистую временную виртуалку с Ubuntu после работы она удаляется
+    steps:                        # шаги выполняются строго по очереди сверху вниз
+
+      - uses: actions/checkout@v4         # шаг 1: скачать наш репозиторий на виртуалку
+                                          # без этого машина пустая — нашего кода на ней нет
+
+      - uses: actions/setup-python@v5     # шаг 2: установить Python.
         with:
-          python-version: '3.12'
-      - name: Fetch weather
+          python-version: '3.12'          # версии 3.12
+
+      - name: Fetch weather               # шаг 3: название шага 
         env:
-          OWM_KEY: ${{ secrets.OWM_KEY }}
-        run: python scripts/fetch_weather.py
-      - name: Commit and push
-        run: |
-          git config user.name "weather-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add data/weather.json
+          OWM_KEY: ${{ secrets.OWM_KEY }} # достаём ключ из сейфа GitHub Secrets и кладём в переменную
+                                          # окружения OWM_KEY — только на этой машине, только на время запуска
+        run: python scripts/fetch_weather.py   # запускаем наш скрипт: он скачает погоду и запишет JSON-файл
+
+      - name: Commit and push             # шаг 4: отправить изменённый файл обратно на GitHub
+        run: |                            # значок | = дальше несколько строк команд bash
+          git config user.name "weather-bot"                    # подпись автора коммита — "бот"
+          git config user.email "bot@users.noreply.github.com"  # email бота (для истории коммитов)
+          git add data/weather.json                             # подготовить файл к коммиту
           git diff --cached --quiet || git commit -m "🌦️ weather update"
-          git push
+          # ↑коммит делаем ТОЛЬКО если файл реально изменился
+          # (diff вернёт "ошибку" = есть отличия → тогда сработает commit; погода та же → пропускаем)
+          git push                    # отправить коммит в репозиторий → файл на GitHub заменён
+                                      # → GitHub Pages сам пересоберёт сайт с новым JSON
